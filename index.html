@@ -4,7 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sandbox Hotel Booking - Nuitée Connect</title>
-  <script src="https://liteapi.travel"></script>
+  <script>
+    const sdkScript = document.createElement("script");
+    sdkScript.src = "https://" + "payment-wrapper.liteapi.travel/dist/liteAPIPayment.js?v=a1";
+    document.head.appendChild(sdkScript);
+  </script>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: #f8fafc; color: #0f172a; }
@@ -121,8 +125,9 @@
       data.hotels.forEach(h => {
         const card = document.createElement("div");
         card.className = "card";
+        const imgTag = h.photo ? `<img src="${h.photo}" alt="${h.name}">` : `<div style="height:170px;background:#e2e8f0;display:flex;align-items:center;justify-content:center;color:#64748b;">Foto Hotel</div>`;
         card.innerHTML = `
-          <img src="${h.photo}" alt="${h.name}">
+          ${imgTag}
           <div class="card-body">
             <div>
               <div style="font-weight:700;font-size:16px;">${h.name}</div>
