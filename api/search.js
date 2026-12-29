@@ -17,6 +17,7 @@ export default async function handler(req, res) {
     margin = 10
   } = req.body || {};
 
+  const API_HOST = "api.liteapi.travel";
   const headers = {
     "X-API-Key": apiKey,
     "accept": "application/json",
@@ -25,7 +26,7 @@ export default async function handler(req, res) {
 
   try {
     // 1. Ambil metadata hotel (nama, alamat, foto)
-    const metaUrl = new URL("https://liteapi.travel");
+    const metaUrl = new URL(`https://${API_HOST}/v3.0/data/hotels`);
     metaUrl.searchParams.set("countryCode", countryCode);
     metaUrl.searchParams.set("cityName", cityName);
     metaUrl.searchParams.set("limit", "15");
@@ -39,12 +40,12 @@ export default async function handler(req, res) {
         name: h.name || h.id,
         address: h.address || "",
         stars: h.starRating || 0,
-        photo: h.main_photo || "https://placehold.co"
+        photo: h.main_photo || ""
       };
     }
 
     // 2. Ambil tarif kamar & hitung markup komisi
-    const ratesResp = await fetch("https://liteapi.travel", {
+    const ratesResp = await fetch(`https://${API_HOST}/v3.0/hotels/rates`, {
       method: "POST",
       headers,
       body: JSON.stringify({
@@ -77,7 +78,7 @@ export default async function handler(req, res) {
         name: `Hotel (${hid})`,
         address: cityName,
         stars: 0,
-        photo: "https://placehold.co"
+        photo: ""
       };
 
       hotels.push({
