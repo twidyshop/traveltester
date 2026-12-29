@@ -13,8 +13,10 @@ export default async function handler(req, res) {
     return res.status(400).send("<h3>Parameter transaksi tidak lengkap.</h3><a href='/'>Kembali</a>");
   }
 
+  const BOOK_HOST = "book.liteapi.travel";
+
   try {
-    const resp = await fetch("https://liteapi.travel", {
+    const resp = await fetch(`https://${BOOK_HOST}/v3.0/rates/book`, {
       method: "POST",
       headers: {
         "X-API-Key": apiKey,
