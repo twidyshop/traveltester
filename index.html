@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sandbox Hotel Booking - Nuitée Connect</title>
+  <script src="https://liteapi.travel"></script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #f8fafc; color: #0f172a; }
+    .container { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+    .search-box { background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; align-items: end; }
+    label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; color: #475569; }
+    input { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
+    button { padding: 11px 16px; background: #2563eb; color: #fff; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    button:hover { background: #1d4ed8; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin-top: 24px; }
+    .card { background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.05); display: flex; flex-direction: column; }
+    .card img { width: 100%; height: 170px; object-fit: cover; background: #e2e8f0; }
+    .card-body { padding: 16px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+    .price { font-size: 18px; font-weight: 700; color: #0f172a; margin: 10px 0; }
+    .checkout-panel { background: #fff; padding: 24px; border-radius: 12px; margin-top: 24px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); display: none; }
+    .guest-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .badge { background: #dbeafe; color: #1e40af; padding: 6px 10px; border-radius: 6px; font-size: 12px; display: inline-block; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>🏨 Web Booking Hotel (Mode Sandbox)</h2>
+    <div class="search-box">
+      <div>
+        <label>Kota Tujuan</label>
+        <input id="cityName" value="Yogyakarta" placeholder="Contoh: Yogyakarta, Bali">
+      </div>
+      <div>
+        <label>Check-in</label>
+        <input id="checkin" type="date" value="2027-01-15">
+      </div>
+      <div>
+        <label>Check-out</label>
+        <input id="checkout" type="date" value="2027-01-16">
+      </div>
+      <div>
+        <label>Markup Komisi (%)</label>
+        <input id="margin" type="number" value="10" min="0" max="50">
+      </div>
+      <div>
+        <button onclick="cariHotel()" style="width:100%;">Cari Hotel</button>
+      </div>
+    </div>
+
+    <div id="status" style="margin-top:16px;color:#475569;"></div>
+    <div id="hotelList" class="grid"></div>
+
+    <div id="checkoutPanel" class="checkout-panel">
+      <h3>Checkout & Pembayaran Aman</h3>
+      <p id="selectedRoomInfo"></p>
+      <div class="guest-grid">
+        <div>
+          <label>Nama Depan Tamu</label>
+          <input id="firstName" value="Budi">
+        </div>
+        <div>
+          <label>Nama Belakang Tamu</label>
+          <input id="lastName" value="Santoso">
+        </div>
+        <div>
+          <label>Email Penerima Voucher</label>
+          <input id="email" type="email" value="budi@contoh.id">
+        </div>
+      </div>
+      <button id="btnLanjutBayar" onclick="prosesPrebook()">Lanjut ke Form Pembayaran SDK</button>
+
+      <div id="sdkWrapper" style="margin-top:20px;display:none;">
+        <div class="badge">Kartu Simulasi Sandbox: 4242 4242 4242 4242 | Exp: 12/29 | CVV: 123</div>
+        <div id="targetElement" style="margin-top:14px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let selectedOfferId = null;
+
+    function formatRupiah(angka, currency) {
+      if (currency === "IDR") {
+        return "Rp " + Number(angka).toLocaleString("id-ID");
+      }
+      return currency + " " + angka;
+    }
+
+    async function cariHotel() {
+      const status = document.getElementById("status");
+      const list = document.getElementById("hotelList");
+      document.getElementById("checkoutPanel").style.display = "none";
+      status.innerText = "Sedang memuat daftar hotel dan tarif...";
+      list.innerHTML = "";
+
+      const res = await fetch("/api/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cityName: document.getElementById("cityName").value,
+          checkin: document.getElementById("checkin").value,
+          checkout: document.getElementById("checkout").value,
+          margin: document.getElementById("margin").value
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.hotels) {
+        status.innerText = "Gagal mengambil data: " + (data.error ? JSON.stringify(data.error) : "Cek LITEAPI_KEY di Vercel.");
+        return;
+      }
+
+      if (data.hotels.length === 0) {
+        status.innerText = "Tidak ada kamar tersedia untuk tanggal tersebut.";
+        return;
+      }
+
+      status.innerText = `Menampilkan ${data.hotels.length} hotel tersedia (sudah termasuk markup ${document.getElementById("margin").value}%):`;
+      data.hotels.forEach(h => {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `
+          <img src="${h.photo}" alt="${h.name}">
+          <div class="card-body">
+            <div>
+              <div style="font-weight:700;font-size:16px;">${h.name}</div>
+              <div style="font-size:12px;color:#64748b;margin-top:4px;">${h.address}</div>
+              <div style="font-size:13px;margin-top:8px;">🛏️ ${h.roomName} (${h.boardName})</div>
+            </div>
+            <div>
+              <div class="price">${formatRupiah(h.amount, h.currency)}</div>
+              <button style="width:100%;" onclick="pilihKamar('${h.offerId}', '${h.name.replace(/'/g, "")}', '${formatRupiah(h.amount, h.currency)}')">Pilih Kamar</button>
+            </div>
+          </div>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    function pilihKamar(offerId, hotelName, priceText) {
+      selectedOfferId = offerId;
+      document.getElementById("selectedRoomInfo").innerHTML = `Hotel dipilih: <strong>${hotelName}</strong> — Total Bayar: <strong>${priceText}</strong>`;
+      document.getElementById("sdkWrapper").style.display = "none";
+      document.getElementById("targetElement").innerHTML = "";
+      const panel = document.getElementById("checkoutPanel");
+      panel.style.display = "block";
+      panel.scrollIntoView({ behavior: "smooth" });
+    }
+
+    async function prosesPrebook() {
+      if (!selectedOfferId) return;
+      const btn = document.getElementById("btnLanjutBayar");
+      btn.disabled = true;
+      btn.innerText = "Menyiapkan sesi pembayaran...";
+
+      const res = await fetch("/api/prebook", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ offerId: selectedOfferId })
+      });
+
+      const json = await res.json();
+      btn.disabled = false;
+      btn.innerText = "Lanjut ke Form Pembayaran SDK";
+
+      const d = json.data;
+      if (!d || !d.secretKey) {
+        alert("Gagal prebook: " + JSON.stringify(json));
+        return;
+      }
+
+      const fn = encodeURIComponent(document.getElementById("firstName").value);
+      const ln = encodeURIComponent(document.getElementById("lastName").value);
+      const email = encodeURIComponent(document.getElementById("email").value);
+
+      const returnUrl = `${window.location.origin}/booking-selesai?pid=${d.prebookId}&tid=${d.transactionId}&fn=${fn}&ln=${ln}&email=${email}`;
+
+      document.getElementById("sdkWrapper").style.display = "block";
+      const liteAPIConfig = {
+        publicKey: "sandbox",
+        secretKey: d.secretKey,
+        targetElement: "#targetElement",
+        returnUrl: returnUrl
+      };
+
+      const liteAPIPayment = new LiteAPIPayment(liteAPIConfig);
+      liteAPIPayment.handlePayment();
+    }
+  </script>
+</body>
+</html>
