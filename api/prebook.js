@@ -5,9 +5,10 @@ export default async function handler(req, res) {
 
   const apiKey = process.env.LITEAPI_KEY;
   const { offerId } = req.body || {};
+  const BOOK_HOST = "book.liteapi.travel";
 
   try {
-    const resp = await fetch("https://liteapi.travel", {
+    const resp = await fetch(`https://${BOOK_HOST}/v3.0/rates/prebook`, {
       method: "POST",
       headers: {
         "X-API-Key": apiKey,
